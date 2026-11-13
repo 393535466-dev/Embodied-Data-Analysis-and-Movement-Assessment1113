@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-13T15:22:52+00:00",
+  "scope": "Front-end visual simplification and repository distribution",
+  "browser": "ChatGPT in-app browser",
+  "observed_css_widths": [
+    1280,
+    1422,
+    390,
+    355
+  ],
+  "passed": [
+    "Desktop and narrow-screen layout",
+    "No document-level horizontal overflow",
+    "Result difference filter",
+    "Scene switching",
+    "Playback time progression",
+    "Event jump to 2.04 seconds",
+    "History and project navigation",
+    "New experiment dialog opens and closes",
+    "Active navigation aria-current",
+    "No browser console errors"
+  ],
+  "checks": {
+    "existing_tests": 5,
+    "result": "passed",
+    "seconds": 4.954,
+    "javascript_syntax": "passed",
+    "html_ids_and_references": "passed",
+    "launcher_syntax": "passed",
+    "sample_export_files_verified": 39
+  },
+  "screenshot": "docs/ui-preview.jpg",
+  "note": "Visual changes do not modify simulation rules. Experiment results in the screenshot use the selected saved run."
+}

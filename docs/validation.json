@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-13T14:16:06.242215+00:00",
+  "unit_and_integration_tests": 5,
+  "test_result": "passed",
+  "full_batch": {
+    "scenes": 120,
+    "trials": 240,
+    "summary": {
+      "groups": {
+        "fixed": {
+          "completed": 120,
+          "planned": 120,
+          "successes": 90,
+          "rate": 0.75,
+          "median_s": 6.344,
+          "p95_s": 6.344,
+          "success_median_s": 6.344,
+          "failures": {
+            "抬升失败": 30
+          }
+        },
+        "feedback": {
+          "completed": 120,
+          "planned": 120,
+          "successes": 120,
+          "rate": 1.0,
+          "median_s": 6.344,
+          "p95_s": 6.344,
+          "success_median_s": 6.344,
+          "failures": {}
+        }
+      },
+      "paired": {
+        "both_success": 90,
+        "both_fail": 0,
+        "fixed_only": 0,
+        "feedback_only": 30
+      },
+      "complete": true,
+      "valid": 240,
+      "planned": 240
+    },
+    "verified_files": 363,
+    "wall_seconds_including_export": 45.33
+  },
+  "environment": {
+    "platform": "macOS-26.6-arm64-arm-64bit",
+    "mujoco": "4.0.1",
+    "numpy": "2.4.4",
+    "python": "3.12.14",
+    "engine": "lite-1.0.1"
+  },
+  "evidence_archive": "Full-batch export verified locally; not included in the repository.",
+  "scope": "仅适用于简化模型与固定参数，不能推断真机或模型特征收益",
+  "browser_checks": {
+    "passed": [
+      "桌面布局目视检查",
+      "播放与时间轴更新",
+      "事件跳转",
+      "非法参数提示",
+      "从界面创建并完成 24 试次",
+      "结果差异筛选",
+      "场景切换",
+      "复盘保存并通过服务核对持久化"
+    ],
+    "not_completed": [
+      "移动端视口检查",
+      "浏览器下载按钮最终下载确认"
+    ],
+    "limitation": "后续浏览器自动检查连接超时，导出与持久化已由独立集成测试验证。"
+  },
+  "lightweight_scope": "本机单用户、三轴夹爪、简化杯形刚体，使用规则控制，LingBot-Touch 未接入。"
+}
