@@ -1,0 +1,52 @@
+{
+  "app_version": "1.1.0",
+  "checked_on": "2026-12-01",
+  "environment": {
+    "python": "3.12",
+    "mujoco": "4.0.1"
+  },
+  "automated": {
+    "command": ".venv/bin/python -m unittest discover -s tests -v",
+    "passed": 16,
+    "failed": 0,
+    "elapsed_seconds": 13.081,
+    "javascript_syntax": "passed for app.js and review.js",
+    "git_diff_check": "passed"
+  },
+  "browser": {
+    "environment": "Isolated local data store; generated test-pattern video; explicitly labeled local mock vision provider",
+    "checks": [
+      "Existing simulation replay and 2.048-second bookmark persisted after reload",
+      "Next saved sampling frame moved from 2.048 to 2.062 seconds",
+      "Completed default batch: analysis purpose 24 usable; successful-demonstration purpose 21 usable and 3 recapture",
+      "MP4 file-chooser upload, 1.200-second seek and persisted bookmark",
+      "Motion purpose without telemetry reports recapture",
+      "151 timestamped action/state samples associated through file chooser",
+      "Prior manual review invalidated when evidence changed",
+      "Reimport retains 2 telemetry versions including legacy format",
+      "Selected-frame browser capture sent to local mock and rendered as labeled test response",
+      "Analysis image and result persisted after page reload",
+      "Browser-downloaded ZIP: every manifest hash checked; exported image exactly matches request image; timestamp 1.2 seconds",
+      "Wide and narrow layouts inspected; no horizontal overflow in narrow view",
+      "No browser console errors or warnings observed",
+      "Production local workspace opens existing records; capture library remains free of QA fixtures"
+    ],
+    "qa_data_published": false
+  },
+  "vision_validation": {
+    "protocol": "OpenAI-compatible Chat Completions with image input and JSON object output",
+    "live_provider_configured": false,
+    "live_model_called": false,
+    "recognition_accuracy_measured": false,
+    "validated": [
+      "request shape",
+      "error handling",
+      "no credential in public configuration or export",
+      "redirect rejection",
+      "stored frame hashes",
+      "result rendering",
+      "explicit visual/material uncertainty boundary"
+    ]
+  },
+  "scope": "Rule-based triage plus manual review; not training-performance certification, full-video semantic analysis, measured tactile properties, or a LingBot-Touch encoder integration."
+}

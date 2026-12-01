@@ -16,7 +16,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 import uuid
 import webbrowser
 import zipfile
@@ -25,6 +25,9 @@ import mujoco
 import numpy as np
 from engine import (ENGINE_VERSION, LABELS, POLICIES, RULES, canonical_hash, model_xml,
                     run_trial, scenes_for, summarize, validate_config)
+from quality import assess_trial, assessment, issue
+from inspection import InspectionStore, MAX_MEDIA_BYTES, with_decision
+from vision import public_config, VisionUnavailable
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data" / "runs"
@@ -49,6 +52,7 @@ class Store:
         self.jobs = {}
         self.active = None
         self.cancel_flag = threading.Event()
+        self.inspection = InspectionStore(root.parent / "review")
         for path in sorted(root.glob("*/job.json")):
             try:
                 job = json.loads(path.read_text())
@@ -208,8 +212,11 @@ class Store:
         with self.lock:
             row = next(t for t in self.jobs[run_id]["trials"] if t["id"] == slot)
             filename = row["file"]
-        with gzip.open(self.root / run_id / filename, "rt", encoding="utf-8") as f:
-            return json.load(f)
+        with gzip.open(self.root / run_id / filename, "rb") as f:
+            raw = f.read()
+        trial = json.loads(raw)
+        trial["record_sha256"] = hashlib.sha256(raw).hexdigest()
+        return trial
 
     def review(self, run_id, slot, note):
         if not isinstance(note, str) or len(note) > 1000:
@@ -222,10 +229,60 @@ class Store:
             self.save(job)
             return job["reviews"][slot]
 
-    def export(self, run_id):
+    def quality(self, run_id, purpose="analysis"):
+        if purpose not in ("analysis", "demonstration"):
+            raise ValueError("未知数据用途")
+        with self.lock:
+            job = self.view(self.jobs[run_id])
+        rows = []
+        known = {t["id"]:t for t in job["trials"]}
+        for scene in job["scenes"]:
+            for policy in POLICIES:
+                slot = scene["id"] + "-" + policy
+                annotations = self.inspection.simulation(run_id, slot)
+                if slot not in known:
+                    auto = assessment([issue("missing_trial", "该试次还未完成", "继续实验，补齐这一组条件")], "等待完整记录", {"purpose": purpose})
+                else:
+                    try:
+                        trial = self.trial(run_id, slot)
+                        auto = assess_trial(trial, job.get("model_hashes", {}).get(scene["id"]), purpose)
+                    except (OSError, ValueError, TypeError, KeyError, EOFError):
+                        auto = assessment([issue("unreadable", "原始轨迹无法读取", "保留损坏文件排查，并重新运行该试次")], "暂不可用", {"purpose": purpose})
+                rows.append({"slot": slot, "scene_id": scene["id"], "policy": policy,
+                             "result": known.get(slot, {}).get("label", "待运行"),
+                             "quality": with_decision(auto, annotations), "annotations": annotations})
+        counts = {k:sum(r["quality"]["effective_status"] == k for r in rows) for k in ("usable", "review", "recapture")}
+        return {"run_id": run_id, "purpose": purpose, "counts": counts, "rows": rows,
+                "note": "失败且记录完整的试次可用于失败分析；是否适合作为成功示范由所选用途决定。"}
+
+    def annotate(self, run_id, payload):
+        slot, purpose = payload.get("slot"), payload.get("purpose", "analysis")
+        if not isinstance(slot, str) or not re.fullmatch(r"S\d{3}-(?:fixed|feedback)", slot):
+            raise ValueError("试次编号无效")
+        trial = self.trial(run_id, slot)
+        auto = assess_trial(trial, self.jobs[run_id].get("model_hashes", {}).get(trial["scene_id"]), purpose)
+        self.inspection.annotate_simulation(run_id, trial, auto, payload)
+        return self.quality(run_id, purpose)
+
+    def export(self, run_id, purpose="analysis"):
         with self.lock:
             job = self.view(self.jobs[run_id])
         payloads = {}
+        quality = self.quality(run_id, purpose)
+        payloads["quality.json"] = json.dumps(quality, ensure_ascii=False, indent=2).encode()
+        tasks = io.StringIO()
+        task_writer = csv.writer(tasks)
+        task_writer.writerow(["trial", "status", "source", "time_s", "reason", "action"])
+        for row in quality["rows"]:
+            q = row["quality"]
+            if q["effective_status"] == "usable":
+                continue
+            items = ([{"t": None, "message": q["decision"]["reason"], "action": "按人工复核意见处理"}]
+                     if q["decision"] and q["decision"]["status"] != "auto" else q["issues"])
+            for item in items:
+                values = [row["slot"], q["effective_label"], q["decision_source"], item["t"], item["message"], item["action"]]
+                task_writer.writerow([("'"+v if v.startswith(("=", "+", "-", "@")) else v) if isinstance(v,str) else v for v in values])
+        payloads["recollection.csv"] = ("\ufeff"+tasks.getvalue()).encode()
         payloads["experiment.json"] = json.dumps(job, ensure_ascii=False, indent=2).encode()
         s = io.StringIO()
         writer = csv.writer(s)
@@ -268,7 +325,7 @@ class Store:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "TouchBench/1.0"
+    server_version = "TouchBench/1.1"
 
     def log_message(self, *_):
         pass
@@ -284,7 +341,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
@@ -299,22 +356,78 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return self.headers.get("Host") in hosts and (origin is None or origin in {f"http://{h}" for h in hosts})
 
+    def send_media(self, path, mime):
+        size = path.stat().st_size
+        start, end, status = 0, size-1, 200
+        if self.headers.get("Range"):
+            m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers["Range"])
+            if not m or not any(m.groups()):
+                return self.send({"error": "无效的媒体范围"}, 416)
+            a, b = m.groups()
+            start = int(a) if a else max(0, size-int(b))
+            end = min(int(b), size-1) if a and b else size-1
+            if start > end or start >= size:
+                return self.send({"error": "媒体范围超出文件"}, 416)
+            status = 206
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(end-start+1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        try:
+            with path.open("rb") as f:
+                f.seek(start)
+                remaining = end-start+1
+                while remaining:
+                    chunk = f.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def do_GET(self):
         if not self.valid_origin():
             return self.send({"error": "仅允许本机访问"}, 403)
         path = urlparse(self.path).path
+        query = parse_qs(urlparse(self.path).query)
         try:
             if path == "/api/meta":
                 return self.send({"engine": ENGINE_VERSION, "mujoco": mujoco.__version__, "rules": RULES,
                                   "default_config": validate_config({}), "lingbot": "planned",
-                                  "schema_version": 1})
+                                  "schema_version": 1, "app_version": "1.1.0", "vision": public_config()})
+            if path == "/api/vision/config":
+                return self.send(public_config())
+            if path == "/api/captures":
+                return self.send(self.store.inspection.list())
+            capture = re.fullmatch(r"/api/captures/([a-f0-9]{12})(?:/(media|export)|/frames/([a-f0-9]{12}))?", path)
+            if capture:
+                rid, action, frame_id = capture.groups()
+                records = self.store.inspection
+                if action == "export":
+                    return self.send(records.export(rid), mime="application/zip", filename=f"capture-{rid}.zip")
+                record = records.get(rid)
+                if action == "media":
+                    return self.send_media(records.record_path(rid).parent/record["file"], record["mime"])
+                if frame_id:
+                    result = next(r for r in record["analyses"] if r["id"] == frame_id)
+                    image_path = records.record_path(rid).parent/result["image_file"]
+                    return self.send_media(image_path, "image/jpeg" if image_path.suffix == ".jpg" else "image/png")
+                return self.send(record)
             if path == "/api/runs":
                 return self.send(self.store.list())
+            quality = re.fullmatch(r"/api/runs/([a-f0-9]{12})/quality", path)
+            if quality:
+                return self.send(self.store.quality(quality[1], query.get("purpose", ["analysis"])[0]))
             m = re.fullmatch(r"/api/runs/([a-f0-9]{12})(?:/(export|trials)/(S\d{3}-(?:fixed|feedback))|/(export))?", path)
             if m:
                 run_id, action, slot, export = m.groups()
                 if export:
-                    return self.send(self.store.export(run_id), mime="application/zip", filename=f"touchbench-{run_id}.zip")
+                    return self.send(self.store.export(run_id, query.get("purpose", ["analysis"])[0]), mime="application/zip", filename=f"touchbench-{run_id}.zip")
                 if action == "trials":
                     trial = self.store.trial(run_id, slot)
                     trial.pop("trace", None)
@@ -323,6 +436,7 @@ class Handler(BaseHTTPRequestHandler):
                 with self.store.lock:
                     return self.send(self.store.view(self.store.jobs[run_id]))
             files = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+                     "/review.js": ("review.js", "text/javascript; charset=utf-8"),
                      "/style.css": ("style.css", "text/css; charset=utf-8")}
             if path in files:
                 file, mime = files[path]
@@ -330,22 +444,50 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "页面不存在"}, 404)
         except (KeyError, StopIteration, FileNotFoundError):
             return self.send({"error": "记录不存在"}, 404)
+        except ValueError as exc:
+            return self.send({"error": str(exc)}, 400)
         except Exception:
             return self.send({"error": "读取失败，请检查本地数据后重试"}, 500)
 
     def do_POST(self):
         if not self.valid_origin():
             return self.send({"error": "请求来源不匹配"}, 403)
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path == "/api/captures/import":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= MAX_MEDIA_BYTES:
+                    raise ValueError("素材需在 100 MB 以内")
+                query = parse_qs(parsed.query)
+                name, meta = query.get("name", [""])[0], json.loads(query.get("meta", ["{}"]) [0])
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError("素材上传不完整，请重试")
+                return self.send(self.store.inspection.create(name, raw, meta), 201)
+            except (ValueError, TypeError) as exc:
+                return self.send({"error": str(exc)}, 400)
         if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send({"error": "请求须使用 JSON"}, 415)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 8192:
+            limit = 16_000_000 if re.fullmatch(r"/api/captures/[a-f0-9]{12}/(?:telemetry|analyze)", path) else 8192
+            if not 0 < length <= limit:
                 return self.send({"error": "请求大小无效"}, 400)
-            payload = json.loads(self.rfile.read(length))
+            def reject_constant(value):
+                raise ValueError("JSON 不支持 NaN 或 Infinity")
+            payload = json.loads(self.rfile.read(length), parse_constant=reject_constant)
             if not isinstance(payload, dict):
                 raise ValueError("请求内容无效")
-            path = urlparse(self.path).path
+            capture = re.fullmatch(r"/api/captures/([a-f0-9]{12})/(settings|bookmark|decision|telemetry|analyze)", path)
+            if capture:
+                rid, action = capture.groups()
+                if action == "analyze":
+                    return self.send(self.store.inspection.vision(rid, payload))
+                return self.send(self.store.inspection.update(rid, action, payload))
+            review = re.fullmatch(r"/api/runs/([a-f0-9]{12})/inspection", path)
+            if review:
+                return self.send(self.store.annotate(review[1], payload))
             if path == "/api/runs":
                 return self.send(self.store.create(payload.get("config", {}), payload.get("request_id")), 201)
             m = re.fullmatch(r"/api/runs/([a-f0-9]{12})/(cancel|resume|review)", path)
@@ -357,10 +499,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(self.store.start(run_id))
                 return self.send(self.store.review(run_id, payload.get("slot"), payload.get("note")))
             return self.send({"error": "操作不存在"}, 404)
-        except KeyError:
+        except (KeyError, StopIteration, FileNotFoundError):
             return self.send({"error": "实验不存在"}, 404)
+        except VisionUnavailable as exc:
+            return self.send({"error": str(exc)}, 503)
         except (ValueError, TypeError) as exc:
             return self.send({"error": str(exc)}, 400)
+        except Exception:
+            return self.send({"error": "保存失败，已有记录保留，请重试"}, 500)
 
 
 def main():
