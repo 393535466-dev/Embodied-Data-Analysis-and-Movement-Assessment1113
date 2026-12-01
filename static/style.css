@@ -357,6 +357,28 @@ form input, form select { min-width: 0; padding: 10px 12px; border: 1px solid va
 .analysis-list { margin-top: 16px; }
 .analysis-list ul { padding-left: 20px; margin-top: 6px; }
 .vision-results > .empty-text { padding: 20px 0 24px; font-size: 14px; }
+.task-fields, .episode-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.task-fields label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.task-fields input { width: 100%; padding: 11px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.task-actions { justify-content: flex-start; margin: 16px 0; flex-wrap: wrap; }
+.episode-setup > .padded, .episode-panel > .padded, .badcase-card > .padded { padding-bottom: 24px; }
+.episode-grid h3, .episode-result h3 { font-size: 16px; font-weight: 500; margin: 18px 0 10px; }
+.episode-grid ul, .scene-result ul, .episode-result ul { padding-left: 20px; font-size: 14px; line-height: 1.9; }
+.scene-result { padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--line); }
+.scene-result details, .episode-result details { margin-top: 16px; font-size: 14px; }
+.scene-result summary, .episode-result summary { cursor: pointer; padding: 8px 0; }
+#preflight-link { padding: 4px 0 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#preflight-select { max-width: 560px; }
+.episode-progress { padding: 14px 16px; background: #eeebe7; border-radius: 8px; font-size: 14px; line-height: 1.8; }
+.stage-timeline { margin: 20px 0; }
+.stage-timeline > details { border-top: 1px solid var(--line); padding-top: 10px; }
+.episode-issue { padding: 16px; margin: 12px 0; background: #f4eee8; border-radius: 8px; }
+.episode-issue p { margin: 8px 0; }
+.evidence-thumbnails { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.evidence-thumbnails img { width: 140px; height: 105px; object-fit: contain; background: #e5e0db; border-radius: 6px; }
+.badcase-card p, .scene-result p, .episode-result p { overflow-wrap: anywhere; font-size: 14px; line-height: 1.9; }
+.badcase-card .manual-review { padding-bottom: 0; }
+.episode-panel .panel-heading { flex-wrap: wrap; }
 @media (max-width: 850px) {
   .review-columns, .capture-grid { grid-template-columns: minmax(0,1fr); }
   .review-columns { gap: 24px; }
@@ -364,6 +386,9 @@ form input, form select { min-width: 0; padding: 10px 12px; border: 1px solid va
   .capture-toolbar { align-items: flex-start; flex-wrap: wrap; }
   .capture-toolbar select { max-width: 100%; }
   .capture-toolbar label { min-width: 0; width: 100%; }
+  .task-fields, .episode-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  #preflight-select, #episode-history { max-width: 100%; }
+  #preflight-link .inline-field { min-width: 0; max-width: 100%; }
 }
 @media (max-width: 700px) {
   .point-tools, .review-columns { padding: 16px; }

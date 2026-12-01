@@ -123,7 +123,8 @@ class InspectionStore:
             for path in (self.root / "captures").glob("*/record.json"):
                 try:
                     r = self.view(json.loads(path.read_text()))
-                    output.append({k:r[k] for k in ("id", "name", "kind", "created", "purpose", "quality")})
+                    output.append({k:r[k] for k in ("id", "name", "kind", "created", "purpose", "quality")}
+                                  | {"task":r.get("task"),"preflights":r.get("preflights",[])})
                 except (OSError, ValueError, KeyError):
                     continue
             return sorted(output, key=lambda r:r["created"], reverse=True)
@@ -239,8 +240,10 @@ class InspectionStore:
                 # Legacy current-file names must not overwrite the new current alias.
                 export_name = "telemetry/legacy.json" if name == "telemetry.json" else name
                 payloads[export_name] = (folder/name).read_bytes()
-            for result in record["analyses"]:
+            for result in record["analyses"]+record.get("preflights",[]):
                 payloads[result["image_file"]] = (folder/result["image_file"]).read_bytes()
+            if hasattr(self, "episodes"):
+                payloads.update(self.episodes.export_files(rid))
         payloads["manifest.json"] = json.dumps({"schema_version": 1, "capture_id": rid,
             "files": {k:{"bytes": len(v), "sha256": hashlib.sha256(v).hexdigest()} for k,v in payloads.items()}}, indent=2).encode()
         buf = io.BytesIO()

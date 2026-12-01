@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -42,7 +43,7 @@ def public_config():
     valid = url.scheme == "https" or (url.scheme == "http" and url.hostname in ("127.0.0.1", "localhost", "::1"))
     ready = bool(all(config.values()) and valid and url.hostname and not url.username and not url.password and not url.query and not url.fragment)
     return {"ready": ready, "model": config["model"], "host": url.hostname or "",
-            "message": "已配置，仅在点击分析时发送当前画面" if ready else "视觉模型尚未配置，可先回放与复核；配置方法见项目说明"}
+            "message": "已配置，仅在点击对应分析按钮时发送该流程所需资料" if ready else "视觉模型尚未配置，可先回放与复核；配置方法见项目说明"}
 
 
 def decode_image(data_url):
@@ -105,8 +106,8 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def analyze(data_url, target=""):
-    decode_image(data_url)
+def request_json(system_prompt, content):
+    """One server-side JSON call, shared by scene and episode workflows."""
     public = public_config()
     if not public["ready"]:
         raise VisionUnavailable(public["message"])
@@ -114,13 +115,12 @@ def analyze(data_url, target=""):
     if not config["api_key"].isascii() or any(ord(c) < 33 or ord(c) > 126 for c in config["api_key"]):
         raise VisionUnavailable("密钥格式无效，请在本机配置中检查空白或特殊字符")
     payload = {"model": config["model"], "messages": [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": [
-            {"type": "text", "text": "请分析这一张画面并输出 JSON。目标提示（仅供参考，须由图像核验）：" + target[:200]},
-            {"type": "image_url", "image_url": {"url": data_url}}]}],
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": content}],
         "response_format": {"type": "json_object"}}
     request = Request(config["base_url"] + "/chat/completions", data=json.dumps(payload).encode(),
                       headers={"Authorization": "Bearer " + config["api_key"], "Content-Type": "application/json"})
+    started = time.monotonic()
     try:
         with build_opener(NoRedirect()).open(request, timeout=90) as response:
             raw = response.read(2_000_001)
@@ -130,7 +130,9 @@ def analyze(data_url, target=""):
         content = response["choices"][0]["message"]["content"]
         if not isinstance(content, str):
             raise ValueError("模型没有返回文本分析")
-        result = normalize_result(json.loads(content))
+        result = json.loads(content)
+        if not isinstance(result, dict):
+            raise ValueError("模型须返回 JSON 对象")
     except HTTPError as exc:
         # Do not echo upstream bodies: providers may include request content or credentials.
         raise VisionUnavailable(f"视觉服务返回 HTTP {exc.code}，请检查模型、接口权限或服务额度") from None
@@ -138,4 +140,17 @@ def analyze(data_url, target=""):
         raise VisionUnavailable("视觉服务连接失败或超时；已有素材与复核记录已保留") from None
     except (KeyError, IndexError, json.JSONDecodeError, TypeError):
         raise ValueError("视觉服务返回格式不符合约定，请使用支持图片和 JSON 输出的模型") from None
-    return {"model": config["model"], "provider": public["host"], "prompt_version": "visual-review-1.0", "result": result}
+    usage = response.get("usage") or {}
+    counts = {k:v for k,v in usage.items() if k in ("prompt_tokens", "completion_tokens", "total_tokens")
+              and isinstance(v, int) and not isinstance(v, bool) and v >= 0} if isinstance(usage, dict) else {}
+    return {"model": config["model"], "provider": public["host"], "result": result,
+            "elapsed_seconds": round(time.monotonic()-started, 3), "usage": counts}
+
+
+def analyze(data_url, target=""):
+    decode_image(data_url)
+    output = request_json(SYSTEM_PROMPT, [
+        {"type": "text", "text": "请分析这一张画面并输出 JSON。目标提示（仅供参考，须由图像核验）：" + target[:200]},
+        {"type": "image_url", "image_url": {"url": data_url}}])
+    output.update(result=normalize_result(output["result"]), prompt_version="visual-review-1.0")
+    return output

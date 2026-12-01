@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看场景、查过程、记问题｜TouchBench Lite 1.2</title>
+<link rel="stylesheet" href="model-guide.css"></head><body><main>
+<header><div class="eyebrow">TOUCHBENCH LITE / 1.2 · YangX</div><h1>看场景 → 查过程 → 记问题</h1><p class="lead">把不固定物体的采集任务，变成有目标、有时间证据、有复测记录的轻量复核流程。</p><p class="meta">版本说明与国内模型选型 · 核对日期：2026 年 12 月 1 日</p><nav><a href="#workflow">怎么用</a><a href="#models">模型怎么选</a><a href="#evaluation">怎么验收</a><a href="#integration">怎么接 API</a><a href="#talk">怎么讲</a></nav></header>
+
+<section id="workflow"><h2>只记三步，每步回答一个问题</h2><div class="steps">
+<article class="card"><span class="num">01 / 看场景</span><h3>这次抓什么？</h3><p>导入采集前照片，写任务和成功标准。分析目标物体、可见表面、障碍、光照与遮挡，确定采集注意点。</p><p class="note">物体不限于杯子；目标含糊时先澄清。</p></article>
+<article class="card"><span class="num">02 / 查过程</span><h3>在哪一步出问题？</h3><p>导入对应完整视频，关联前置分析并沿用任务。沿时间轴复核接近、抓取、抬升、搬运、放置与释放等可见阶段。</p><p class="note">定位异常区间，分开记录事实、假设与建议。</p></article>
+<article class="card"><span class="num">03 / 记问题</span><h3>下一次怎么改？</h3><p>完整复核后自动写入 Badcase 集。点击问题回到视频时刻，人工确认，再记录调整、补采与复测结果。</p><p class="note">默认“待复核”；没有异常不强行生成问题。</p></article></div>
+<p><strong>具体操作：</strong>“采集复核”导入照片 → 保存任务 → 分析采集前照片 → 导入完整视频 → 选择对应前置分析 → 沿用这次任务 → 发送全程抽帧并复核 → 在“Badcase 集”核验和导出。</p></section>
+
+<section><h2>这次实际交付了什么</h2><div class="callout"><p><strong>已实现：</strong>不限物体类别的前置场景分析、任务与成功标准保存、视频全时段分段复核、异常自动入库、定点回看、人工处理历史、证据包与 JSON 导出。</p><p><strong>待接 API 验收：</strong>真实识别准确率、快速动作漏检率、时序定位误差、模型延迟和实际费用。当前验证使用明确标记的本地预设响应，不作为模型效果证明。</p></div>
+<ul><li>原有 MuJoCo 拿杯子仿真、固定闭合与接触反馈对照、数据可用性检查均保留。不限物体的是实际素材复核能力，不代表已实现任意物体的物理仿真。</li><li>当前采用离线照片与视频，没有实时相机或机器人连接，没有自动执行控制建议；LingBot-Touch 编码器仍是后续接入项。</li><li>Episode 支持 10 分钟以内、100 MB 以内的完整任务视频。按 2 fps 抽帧，每 10 秒一段，相邻窗口重叠 1 秒；所有分段完成后再综合总评。覆盖完整时长不等于逐帧检查。</li><li>遇到中断可以继续，已保存窗口不会重复调用。服务商已收到但尚未保存结果的超时请求，重试仍可能再次计费。中途结果不冒充全程结论。</li><li>细微纹理、快速接触和瞬间滑落可能超出当前分辨率或抽样能力，需要近景、更高采样率或同步传感记录。当前尚无自动加密抽帧功能。</li></ul></section>
+
+<section><h2>Badcase 要记清楚，不只是写“失败了”</h2><p>一条问题保存任务与成功标准、所属阶段、时间区间、直接观察、原因假设、缺少的证据、调整与复测建议、画面引用、模型标识、原素材校验值和人工处理历史。</p>
+<div class="example"><span class="tag">说明性示例 · 非实测结果</span><h3>抓取阶段，目标没有被带起</h3><p><strong>观察：</strong>在示例视频 4.2–5.0 秒，夹爪闭合后向上移动，盒子仍留在桌面。</p><p><strong>假设：</strong>接近位置可能有偏差；仅凭画面不能确认是否夹持力不足。</p><p><strong>补证：</strong>检查同一时段的夹爪开度、位姿、接触力与相机遮挡。</p><p><strong>建议：</strong>核验目标与夹爪对齐后，在设备允许范围内调整接近策略，保持其他条件一致复采。</p><p><strong>处理：</strong>先“待复核”，确认后记录依据；复测达标再标“已解决”。</p></div>
+<p class="note">任务失败不等于数据无用：记录完整的失败 Episode 可以进入失败分析集。物体表面反光、纹理等可描述；摩擦系数、硬度、重量及真实根因不能由图像直接测出。</p></section>
+
+<section id="models"><h2>国内模型：先接千问，再对测豆包</h2><p class="lead">第一轮采用 Qwen4-Max 建立基线；第二轮用豆包 Seed 2.1 Pro 对测。选型依据是官方可用能力和接入匹配度，最终优劣以同一批机器人视频的结果为准。</p>
+<div class="table-wrap"><table><thead><tr><th>模型</th><th>官方已确认的能力</th><th>本项目判断与建议</th></tr></thead><tbody>
+<tr><td><strong>千问 Qwen4-Max</strong><br><code>qwen4-max</code></td><td>支持图像、视频、Chat Completions 和 JSON 结构化输出。<a href="https://help.aliyun.com/zh/model-studio/qwen4-max">官方模型说明</a></td><td><strong>第一接入候选。</strong>可用同一模型做前置识别、分段观察和结构化总评，和当前通用接口匹配。这里没有证明其机器人准确率最高。</td></tr>
+<tr><td><strong>豆包 Seed 2.1 Pro</strong><br><code>doubao-seed-2-1-pro-260915</code></td><td>官方提供视频动作与事件时间分析示例，以及带时间戳的多图输入方式；模型列表包含结构化输出。<a href="https://docs.volcengine.com/docs/ark/video-understanding?lang=zh">视频说明</a> · <a href="https://docs.volcengine.com/docs/ark/model-list?lang=en">模型列表</a></td><td><strong>重点对测动作过程。</strong>比较阶段顺序、短暂异常定位、成功后是否仍保留过程问题。官方示例不能代替本项目实测。</td></tr>
+<tr><td><strong>智谱 GLM-5.3-Flash / FlashX</strong></td><td>支持图片、视频、文本与结构化输出；多图支持 URL 或 Base64，思考模式不能关闭。<a href="https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5.3-flash.md">官方模型说明</a></td><td><strong>第三候选。</strong>可比较批量复核的输出稳定性、延迟和费用。名字中的 Flash 不代表在本任务上已经测得更快。</td></tr>
+<tr><td><strong>Kimi K3</strong></td><td>腾讯 TokenHub 官方视频接口文档列有 Kimi K3 调用示例。这里核验的是该平台的服务接口。<a href="https://cloud.tencent.com/document/product/1823/136957">平台视频文档</a></td><td><strong>候选对照。</strong>可进一步评估较长任务的跨阶段归纳；不将长上下文容量直接当作动作定位精度。Moonshot 直连接口需单独验证。</td></tr>
+<tr><td><strong>腾讯 HY-Vision-Video</strong></td><td>TokenHub 文档支持视频输入，但该模型的视频须通过 URL 传入，不支持 Base64。<a href="https://cloud.tencent.com/document/product/1823/136957">视频传入要求</a></td><td><strong>第二轮适配候选。</strong>当前项目发送时间戳图片序列；不能假设换一个模型名即可调用这个原生视频入口。</td></tr>
+</tbody></table></div>
+<p><strong>百度文心：</strong>官方产品页列有 ERNIE 5.1 多模态能力，但本轮未完成具体视频参数与当前通用协议的核验，先列备选，暂不排在第一接入位。<a href="https://cloud.baidu.com/product/model.html">官方产品概览</a></p>
+<p><strong>DeepSeek：</strong>对已核验的 <code>deepseek-v4-pro</code>，百炼将其列为需补充视觉能力的文本模型。它可参与已有文本记录的归纳，不能单独承担本轮照片与视频入口；此结论不外推到所有 DeepSeek 型号。<a href="https://help.aliyun.com/zh/model-studio/add-vision-skill">官方视觉能力说明</a></p>
+<p><strong>后续控制成本：</strong>质量基线稳定后，再测试 <code>qwen3.7-plus</code> 或 <code>qwen3.8-flash</code>，评估节省费用是否造成更多漏检。它们是百炼官方选型中的均衡和成本候选，不是本项目测出的性价比结论。<a href="https://help.aliyun.com/zh/model-studio/text-generation-model/">官方选型说明</a></p>
+<p class="note">以上均为云端 API 候选。服务接口可调用、权重是否开源、能否本地部署是三个不同问题；本报告不把它们混为一谈。</p></section>
+
+<section id="evaluation"><h2>不要问“回答像不像”，要看五件事</h2><p>先准备 30–50 条有代表性的真实 Episode：不同物体、相似物体、反光或透明表面、遮挡、照明变化，以及成功、失败、重试后成功和无法确定的任务。预留从未用于改提示词的验收子集，人工标注目标、阶段、异常区间及可证实程度。下列是<strong>对测计划，不是已取得的成绩</strong>。</p>
+<div class="table-wrap"><table><thead><tr><th>记忆点</th><th>怎么比较</th><th>为什么要看</th></tr></thead><tbody>
+<tr><td>看对物体</td><td>目标识别正确率；不明确场景的澄清率；目标混淆次数。</td><td>从起点就防止把错误物体当作任务目标。</td></tr>
+<tr><td>找对时刻</td><td>异常召回率、精确率，区间 IoU 或起止时间误差；单独统计短暂事件。</td><td>防止只会总结故事，无法定位问题。</td></tr>
+<tr><td>说清依据</td><td>引用帧与描述是否吻合；无证据根因断言；成功片段误报。</td><td>程序只能校验引用存在，语义是否正确仍需核验。</td></tr>
+<tr><td>给出可验证建议</td><td>建议是否针对问题、需要哪些补证、如何对照复采；经工程人员复核是否可执行。</td><td>“可能有问题”要落到下一次验证。</td></tr>
+<tr><td>算得清代价</td><td>JSON 有效率、重试率、单 Episode 延迟、实际 Token 和账单费用。</td><td>工程稳定性和持续采集成本同样影响选型。</td></tr>
+</tbody></table></div>
+<p>Qwen 与 Seed 首先采用相同素材、相同 2 fps 抽样、相同任务、相同提示词和标注规则。再单独比较厂商原生视频接口或更高抽帧率，避免把采样策略差异误认为模型优劣。遇到快速动作漏检，优先检查证据采样与视角，再判断是否需要换模型。</p></section>
+
+<section id="integration"><h2>API 接入：你只需要准备这三项</h2><ol><li>开通模型调用权限，第一候选为阿里云百炼 <code>qwen4-max</code>。</li><li>从自己的控制台复制对应地域、工作空间的兼容 Base URL 和模型 ID。</li><li>在本机项目目录将 <code>.env.example</code> 复制成 <code>.env</code>，填入密钥。密钥不发聊天、不写前端、不提交 GitHub。</li></ol>
+<pre><code>TOUCHBENCH_VISION_BASE_URL=控制台提供的兼容基础地址
+TOUCHBENCH_VISION_MODEL=qwen4-max
+TOUCHBENCH_VISION_API_KEY=在本机填写真实密钥</code></pre>
+<p>Base URL 不包含 <code>/chat/completions</code>，不能照抄他人的工作空间地址。若改选豆包，使用方舟控制台的服务地址及你有权限的实际模型 ID。</p>
+<p>接通后先做“一张照片 + 一条短视频”冒烟验证，确认多图、JSON、思考与输出预算、90 秒请求超时是否合适，再开始对测。配置状态显示“已配置”只代表配置格式齐备，不代表真实调用已验收。</p>
+<p>当前一次 60 秒视频需要 6 段复核和 1 次总评，前置照片另需 1 次。每次成功调用保存耗时和服务商返回的基础 Token 用量；未返回用量时保留为空，不估造成本。抽帧数量、图像尺寸、思考量与重试都会影响费用。</p>
+<p class="note">点击照片分析会发送该照片及任务；点击 Episode 分析会发送全程抽样帧、任务、前置场景结果，以及已关联的动作摘要。素材导入本身只保存在本机。</p></section>
+
+<section id="talk"><h2>一分钟对外讲解</h2><blockquote>我做的是一个轻量的具身采集复核工具，记三步就够了：看场景、查过程、记问题。采集前，大模型先识别这次要抓的物体和环境，物体不固定；采集后，按任务目标和成功标准复核整个视频，定位在哪一步出现什么问题；最后把时间、画面证据、可能原因和调整建议自动写进 Badcase 集。人工可以直接回到问题时刻验证，再记录补采和复测结果。目前已完成离线操作流程和通用模型接口，真实模型的准确率还要通过采集数据对测。图像能给线索，根因还要结合动作和传感记录确认。</blockquote></section>
+<footer>TouchBench Lite 1.2 · 项目维护：YangX。MuJoCo 与 LingBot-Touch 的原作者和许可归属保留。本说明区分已实现功能、官方接口能力与待验证判断；不包含虚构的生产指标或模型准确率。<br><a href="https://github.com/393535466-dev/Embodied-Data-Analysis-and-Movement-Assessment1113">项目仓库</a> · <a href="https://github.com/393535466-dev/Embodied-Data-Analysis-and-Movement-Assessment1113#readme">启动与详细操作说明</a></footer>
+</main></body></html>

@@ -1,0 +1,61 @@
+{
+  "app_version": "1.2.0",
+  "checked_on": "2026-12-01",
+  "automated": {
+    "command": ".venv/bin/python -m unittest discover -s tests -v",
+    "passed": 24,
+    "failed": 0,
+    "elapsed_seconds": 15.367,
+    "targeted_review_rerun_after_usage_metadata": {
+      "passed": 11,
+      "failed": 0,
+      "elapsed_seconds": 8.145
+    },
+    "javascript_syntax": "app.js, review.js, episode.js passed",
+    "git_diff_check": "passed"
+  },
+  "browser": {
+    "environment": "Isolated local store with generated PNG and 3-second H.264 test-pattern video; explicitly labeled LOCAL-QA-MOCK response",
+    "checks": [
+      "Photo upload, task and success criteria save, scene result and multiple-object display",
+      "Video upload, preflight selection, task copy, full-duration frame extraction and final report",
+      "Automatic insertion of one pending badcase with evidence thumbnail",
+      "Manual dismissal and reason persist after reload",
+      "Badcase returns to source video and issue time",
+      "Browser JSON export includes manual review status",
+      "Browser ZIP export contains 12 manifest entries; every SHA-256 verified",
+      "Production workspace upgraded to 1.2.0; existing simulation replay and imported capture remain accessible",
+      "All 138 preexisting local data files retain their original hashes",
+      "Production episode and badcase stores contain no QA fixtures",
+      "Guide overview and model comparison inspected visually; no console errors or warnings observed"
+    ],
+    "qa_data_published": false
+  },
+  "episode_validation": {
+    "live_provider_configured": false,
+    "live_model_called": false,
+    "recognition_accuracy_measured": false,
+    "sampling_hz": 2,
+    "window_seconds": 10,
+    "adjacent_overlap_seconds": 1,
+    "max_duration_seconds": 600,
+    "validated": [
+      "task and preflight consistency",
+      "complete temporal plan without silent truncation",
+      "missing or wrong-time evidence rejected",
+      "partial runs cannot insert badcases",
+      "saved-window and final retries are idempotent",
+      "model configuration changes block mixed-model continuation",
+      "clean episode produces no badcase",
+      "exported preflight bytes match the recorded hash",
+      "manual case review history is preserved"
+    ]
+  },
+  "limitations": [
+    "Offline review only; no real-time camera or robot control",
+    "Temporal coverage is sampled, not frame-complete; fast events can be missed",
+    "Current requests use timestamped image sequences, not provider-native video input",
+    "Evidence references are structurally checked; semantic truth and root causes require review",
+    "No measured model quality, provider latency, cost ranking, or LingBot-Touch inference is claimed"
+  ]
+}

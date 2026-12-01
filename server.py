@@ -28,6 +28,7 @@ from engine import (ENGINE_VERSION, LABELS, POLICIES, RULES, canonical_hash, mod
 from quality import assess_trial, assessment, issue
 from inspection import InspectionStore, MAX_MEDIA_BYTES, with_decision
 from vision import public_config, VisionUnavailable
+from episode import EpisodeStore
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data" / "runs"
@@ -53,6 +54,8 @@ class Store:
         self.active = None
         self.cancel_flag = threading.Event()
         self.inspection = InspectionStore(root.parent / "review")
+        self.episodes = EpisodeStore(self.inspection)
+        self.inspection.episodes = self.episodes
         for path in sorted(root.glob("*/job.json")):
             try:
                 job = json.loads(path.read_text())
@@ -325,7 +328,7 @@ class Store:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "TouchBench/1.1"
+    server_version = "TouchBench/1.2"
 
     def log_message(self, *_):
         pass
@@ -399,11 +402,27 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/meta":
                 return self.send({"engine": ENGINE_VERSION, "mujoco": mujoco.__version__, "rules": RULES,
                                   "default_config": validate_config({}), "lingbot": "planned",
-                                  "schema_version": 1, "app_version": "1.1.0", "vision": public_config()})
+                                  "schema_version": 1, "app_version": "1.2.0", "vision": public_config()})
             if path == "/api/vision/config":
                 return self.send(public_config())
+            if path == "/model-guide":
+                return self.send((ROOT/"docs"/"模型选型与Episode迭代.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/model-guide.css":
+                return self.send((ROOT/"docs"/"model-guide.css").read_bytes(), mime="text/css; charset=utf-8")
             if path == "/api/captures":
                 return self.send(self.store.inspection.list())
+            if path == "/api/episodes":
+                return self.send(self.store.episodes.list(query.get("capture_id", [None])[0]))
+            episode = re.fullmatch(r"/api/episodes/([a-f0-9]{12})(?:/frames/(w\d+f\d+))?", path)
+            if episode:
+                if episode[2]:
+                    frame = self.store.episodes.frame(episode[1], episode[2])
+                    return self.send_media(frame, "image/jpeg" if frame.suffix == ".jpg" else "image/png")
+                return self.send(self.store.episodes.view(self.store.episodes.read(episode[1])))
+            if path in ("/api/badcases", "/api/badcases/export"):
+                cases = self.store.episodes.cases()
+                return self.send({"schema_version": 1, "cases": cases} if path.endswith("export") else cases,
+                                 filename="touchbench-badcases.json" if path.endswith("export") else None)
             capture = re.fullmatch(r"/api/captures/([a-f0-9]{12})(?:/(media|export)|/frames/([a-f0-9]{12}))?", path)
             if capture:
                 rid, action, frame_id = capture.groups()
@@ -414,7 +433,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "media":
                     return self.send_media(records.record_path(rid).parent/record["file"], record["mime"])
                 if frame_id:
-                    result = next(r for r in record["analyses"] if r["id"] == frame_id)
+                    result = next(r for r in record["analyses"]+record.get("preflights", []) if r["id"] == frame_id)
                     image_path = records.record_path(rid).parent/result["image_file"]
                     return self.send_media(image_path, "image/jpeg" if image_path.suffix == ".jpg" else "image/png")
                 return self.send(record)
@@ -437,6 +456,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(self.store.view(self.store.jobs[run_id]))
             files = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                      "/review.js": ("review.js", "text/javascript; charset=utf-8"),
+                     "/episode.js": ("episode.js", "text/javascript; charset=utf-8"),
                      "/style.css": ("style.css", "text/css; charset=utf-8")}
             if path in files:
                 file, mime = files[path]
@@ -471,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "请求须使用 JSON"}, 415)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            limit = 16_000_000 if re.fullmatch(r"/api/captures/[a-f0-9]{12}/(?:telemetry|analyze)", path) else 8192
+            limit = 16*1024*1024 if re.fullmatch(r"/api/(?:captures/[a-f0-9]{12}/(?:telemetry|analyze|scene)|episodes/[a-f0-9]{12}/window)", path) else 8192
             if not 0 < length <= limit:
                 return self.send({"error": "请求大小无效"}, 400)
             def reject_constant(value):
@@ -479,6 +499,17 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length), parse_constant=reject_constant)
             if not isinstance(payload, dict):
                 raise ValueError("请求内容无效")
+            phase = re.fullmatch(r"/api/captures/([a-f0-9]{12})/(task|scene|episodes)", path)
+            if phase:
+                rid, action = phase.groups()
+                return self.send({"task": self.store.episodes.task, "scene": self.store.episodes.scene,
+                                  "episodes": self.store.episodes.create}[action](rid, payload))
+            episode = re.fullmatch(r"/api/episodes/([a-f0-9]{12})/(window|finish)", path)
+            if episode:
+                return self.send(self.store.episodes.window(episode[1], payload) if episode[2] == "window" else self.store.episodes.finish(episode[1]))
+            badcase = re.fullmatch(r"/api/badcases/([a-f0-9]{16})/review", path)
+            if badcase:
+                return self.send(self.store.episodes.review_case(badcase[1], payload))
             capture = re.fullmatch(r"/api/captures/([a-f0-9]{12})/(settings|bookmark|decision|telemetry|analyze)", path)
             if capture:
                 rid, action = capture.groups()

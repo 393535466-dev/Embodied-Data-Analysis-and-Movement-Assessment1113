@@ -138,7 +138,7 @@ window.refreshCaptures = async function() {
     reviewState.captures=records;reviewState.config=config;renderCaptureSelector();
     $('capture-empty').hidden=!!records.length;$('capture-workspace').hidden=!records.length;
     if(records.length&&!reviewState.capture)await loadCapture(records[0].id);
-    else renderVisionConfig();
+    else {renderVisionConfig();window.renderEpisodeWorkspace?.();}
   } catch(e) {captureNotice(e.message,true);}
 };
 async function loadCapture(id) {
@@ -176,13 +176,13 @@ function renderCaptureReview() {
   renderBookmarks($('capture-bookmarks'),r.bookmarks,seekCapture);
   renderHistory($('capture-decision-history'),r.decisions);
   $('telemetry-status').textContent=r.telemetry_summary?`已关联 ${r.telemetry_summary.samples} 条动作与状态记录；系统检查结构、连续性与首尾覆盖。${r.telemetry_history?.length>1?`已保留 ${r.telemetry_history.length} 个导入版本。`:''}`:'尚未关联动作与状态记录。视觉复核可以单独进行，动作数据候选需要同步记录。';
-  renderVisionResults();
+  renderVisionResults();window.renderEpisodeWorkspace?.();
 }
 function renderVisionConfig() {
   const config=reviewState.config;
   $('vision-config').textContent=config?.ready?`已配置 ${config.host} / ${config.model}。点击分析会向该服务商发送当前画面。`:'尚未配置模型。在项目 .env 中填写接口地址、视觉模型名称和密钥，返回本页后自动读取。密钥只由本机服务端使用。';
   $('analyze-frame').disabled=!config?.ready||!reviewState.mediaReady||reviewState.analyzing;
-  $('analyze-frame').textContent=reviewState.analyzing?'正在分析当前画面…':'发送当前画面并分析';
+  $('analyze-frame').textContent=reviewState.analyzing?'正在分析画面…':'发送当前画面并分析';window.updateEpisodeButtons?.();
 }
 function renderVisionResults() {
   const record=reviewState.capture, entries=record?.analyses||[];
