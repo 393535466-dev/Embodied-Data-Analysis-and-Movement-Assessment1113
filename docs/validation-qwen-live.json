@@ -1,0 +1,47 @@
+{
+  "checked_on": "2026-12-01",
+  "model": "qwen4-max",
+  "provider": "dashscope.aliyuncs.com",
+  "live_provider_called": true,
+  "flow": "browser upload -> local API -> Qwen -> validated JSON -> saved evidence -> browser report -> badcase library",
+  "test_material": "Generated 640x480 diagram and 3-second H.264 animation; integration test, not real robot data",
+  "status": "complete",
+  "preflight_readiness": "ready",
+  "windows": 1,
+  "sampled_frames": 7,
+  "badcases_created": 2,
+  "calls": [
+    {
+      "stage": "scene",
+      "elapsed_seconds": 20.625,
+      "usage": {
+        "prompt_tokens": 740,
+        "total_tokens": 2322,
+        "completion_tokens": 1582
+      }
+    },
+    {
+      "stage": "window",
+      "elapsed_seconds": 21.892,
+      "usage": {
+        "prompt_tokens": 3838,
+        "total_tokens": 5605,
+        "completion_tokens": 1767
+      }
+    },
+    {
+      "stage": "final",
+      "elapsed_seconds": 14.108,
+      "usage": {
+        "prompt_tokens": 2715,
+        "total_tokens": 3902,
+        "completion_tokens": 1187
+      }
+    }
+  ],
+  "model_outcome": "failure",
+  "console_errors_observed": false,
+  "production_configuration": "Key stored only in ignored local .env with owner read/write permissions; no secret published",
+  "real_robot_accuracy_evaluated": false,
+  "limits": "Successful connectivity and workflow verification; not an accuracy or latency benchmark. Test-only data is isolated from the user workspace."
+}

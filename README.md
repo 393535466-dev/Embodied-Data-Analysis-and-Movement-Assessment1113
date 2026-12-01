@@ -74,7 +74,7 @@ python3.12 -m venv .venv
 
 [千问官方模型说明](https://help.aliyun.com/zh/model-studio/qwen4-max) · [豆包官方视频理解说明](https://docs.volcengine.com/docs/ark/video-understanding?lang=zh)
 
-**建议先开通阿里云百炼的 qwen4-max 调用权限。** 从控制台复制对应地域与工作空间的兼容 Base URL，不使用别人的 Workspace ID。密钥在本机 `.env` 填写，具体配置见下文。首次接入先用一张照片和一段短视频检查多图、JSON、超时及输出预算，再跑完整批次；当前通用接口还没有做真实服务商验收。
+**建议先开通阿里云百炼的 qwen4-max 调用权限。** 从控制台复制对应地域与工作空间的兼容 Base URL，不使用别人的 Workspace ID。密钥在本机 `.env` 填写，具体配置见下文。首次接入先用一张照片和一段短视频检查多图、JSON、超时及输出预算，再跑完整批次。2026-12-01 已使用 Qwen4-Max 完成一次真实服务联调：前置照片、3 秒示意视频、总评与自动入库全部通过，记录见 [真实 API 验证](docs/validation-qwen-live.json)。这不代表真实机器人识别准确率已验收。
 
 每次成功调用保留耗时与服务商返回的基础 Token 用量（若提供）。一次 60 秒 Episode 需要 6 段复核加 1 次总评，前置照片另需 1 次；失败重试会增加调用。价格依模型、地域、图像计费和输出量而变，不能按“一个视频一次请求”估价。
 
@@ -117,7 +117,7 @@ python3.12 -m venv .venv
 
 **原有单帧分析按钮**只发送所选画面和目标提示，不发送整段视频或关联动作记录。**新增 Episode 按钮**会发送全程抽样画面、任务、前置场景结果及已关联的动作摘要。画面最长边缩至 1280 像素，编码为 JPEG；服务端保留实际发送的画面、时间、模型名称与结果。界面分开展示：**物体、可见纹理、画面依据、材质推测、补拍建议**。模型自述把握未经校准；材质是假设，不能当作真实触感、摩擦系数、硬度或重量测量。
 
-模型分析不自动改写可用性结论。服务未配置、调用失败或响应格式错误时会提示原因，并保留原有素材和复核记录。真实服务商的识别效果、延迟和成本，需在配置后用真实素材另行验收。接口约定参照[官方兼容接口说明](https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions)和[结构化输出说明](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-structured-output)。
+模型分析不自动改写可用性结论。服务未配置、调用失败或响应格式错误时会提示原因，并保留原有素材和复核记录。Qwen4-Max 已通过示意素材的真实调用与保存流程验证；真实机器人识别效果、延迟和成本，仍需用实际采集素材另行验收。接口约定参照[官方兼容接口说明](https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions)和[结构化输出说明](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-structured-output)。
 
 ### 关联动作记录的格式
 
