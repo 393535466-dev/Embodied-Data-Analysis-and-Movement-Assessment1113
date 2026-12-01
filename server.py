@@ -74,6 +74,28 @@ class Store:
     def save(self, job):
         atomic_json(self.root / job["id"] / "job.json", job)
 
+    def examples(self):
+        catalog = json.loads((ROOT/"docs"/"public-cases.json").read_text())
+        saved = self.inspection.root/"examples.json"
+        local = json.loads(saved.read_text()) if saved.exists() else {}
+        output = []
+        for case in catalog:
+            mapping = local.get(case["slug"], {})
+            entry = {**case, "available": False}
+            video, photo = mapping.get("capture_id"), mapping.get("preflight_capture_id")
+            if all(isinstance(rid, str) and re.fullmatch(r"[a-f0-9]{12}", rid)
+                   and self.inspection.record_path(rid).exists() for rid in (video, photo)):
+                entry.update(available=True, capture_id=video, preflight_capture_id=photo)
+                completed = next((j for j in self.episodes.list(video) if j["status"] == "complete"), None)
+                if completed:
+                    job = self.episodes.read(completed["id"])
+                    entry.update(episode_id=job["id"], outcome=job["final"]["result"]["outcome"],
+                                 badcase_count=len(job["badcases"]))
+                    if mapping.get("reviewed_episode_id") == job["id"]:
+                        entry["manual_result"] = mapping.get("manual_result", "")
+            output.append(entry)
+        return output
+
     def view(self, job):
         output = json.loads(json.dumps(job))
         output["summary"] = summarize(output["trials"], len(output["scenes"]))
@@ -328,7 +350,7 @@ class Store:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "TouchBench/1.2"
+    server_version = "TouchBench/1.3"
 
     def log_message(self, *_):
         pass
@@ -402,15 +424,21 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/meta":
                 return self.send({"engine": ENGINE_VERSION, "mujoco": mujoco.__version__, "rules": RULES,
                                   "default_config": validate_config({}), "lingbot": "planned",
-                                  "schema_version": 1, "app_version": "1.2.0", "vision": public_config()})
+                                  "schema_version": 1, "app_version": "1.3.0", "vision": public_config()})
             if path == "/api/vision/config":
                 return self.send(public_config())
             if path == "/model-guide":
                 return self.send((ROOT/"docs"/"模型选型与Episode迭代.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/case-report":
+                return self.send((ROOT/"docs"/"三个通用物体实测报告.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/validation-public-cases.json":
+                return self.send((ROOT/"docs"/"validation-public-cases.json").read_bytes(), mime="application/json; charset=utf-8")
             if path == "/model-guide.css":
                 return self.send((ROOT/"docs"/"model-guide.css").read_bytes(), mime="text/css; charset=utf-8")
             if path == "/api/captures":
                 return self.send(self.store.inspection.list())
+            if path == "/api/examples":
+                return self.send(self.store.examples())
             if path == "/api/episodes":
                 return self.send(self.store.episodes.list(query.get("capture_id", [None])[0]))
             episode = re.fullmatch(r"/api/episodes/([a-f0-9]{12})(?:/frames/(w\d+f\d+))?", path)

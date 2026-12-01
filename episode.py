@@ -10,7 +10,7 @@ from inspection import digest, dump, timestamp
 from quality import number
 from vision import decode_image, request_json, public_config, VisionUnavailable
 
-VERSION = "episode-1.0"
+VERSION = "episode-1.1"
 WINDOW_SECONDS = 10
 SAMPLE_HZ = 2
 MAX_DURATION = 600
@@ -53,6 +53,9 @@ WINDOW_PROMPT = GROUNDING + """
 "adjustments":["调整建议及如何复测验证"],"confidence":"high|medium|low"}],
 "limitations":["不确定项"]}。
 所有时间用视频起点后的秒数，必须在当前窗口内；evidence 必须引用本次实际给定的编号。
+对 stages 和 issues 的每一条，evidence 中每张画面的时间须处于该条 start–end 内（最多允许前后 0.5 秒的抽样误差）。
+引用多张画面说明状态变化时，区间须覆盖这些画面的时间。远处的背景对照帧可在文字中说明，不放入该条 evidence。
+输出前逐条核对时间与编号；不要为了通过校验扩大一个瞬间事件的持续时间，无法定位时明确说明抽样限制。
 """
 
 FINAL_PROMPT = GROUNDING + """
@@ -127,8 +130,10 @@ def normalize_window(value, window, frames):
         evidence = item.get("evidence")
         if not isinstance(evidence, list) or not evidence or any(not isinstance(ref,str) or ref not in known for ref in evidence):
             raise ValueError("模型的问题缺少有效画面引用，结果未入库，请重试")
-        if any(not start-.51 <= known[ref]["t"] <= end+.51 for ref in evidence):
-            raise ValueError("模型的问题时间与所引画面不匹配，结果未入库")
+        mismatch = [ref for ref in evidence if not start-.51 <= known[ref]["t"] <= end+.51]
+        if mismatch:
+            points = ", ".join(f'{ref}={known[ref]["t"]}s' for ref in mismatch[:4])
+            raise ValueError(f"模型的阶段或问题区间 {start}–{end}s 与所引画面 {points} 不匹配，结果未入库")
         stage = item.get("stage")
         if stage not in STAGES:
             stage = "其他"
@@ -301,7 +306,22 @@ class EpisodeStore:
                 content.extend([{"type":"text","text":f'证据 {ref}，视频绝对时间 {meta["t"]} 秒'},
                                 {"type":"image_url","image_url":{"url":item["image"]}}])
             output=request_json(WINDOW_PROMPT,content)
-            output["result"]=normalize_window(output["result"],window,frames)
+            try:
+                normalized=normalize_window(output["result"],window,frames)
+            except ValueError as exc:
+                # Preserve rejected responses separately; they are never accepted observations or badcases.
+                attempt=f'rejected/{uuid.uuid4().hex[:12]}'
+                failure={"index":index,"at":timestamp(),"error":str(exc),"version":VERSION,
+                         "file":f'{attempt}/response.json',
+                         **{k:output[k] for k in ("model","provider","elapsed_seconds","usage") if k in output}}
+                with self.lock:
+                    folder=self.path(eid).parent/attempt
+                    for frame,raw in zip(frames,images):
+                        path=folder/frame["file"];path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
+                    dump(folder/"response.json",{**output,"frames":frames,"validation":failure})
+                    job.setdefault("validation_failures",[]).append(failure);dump(self.path(eid),job)
+                raise
+            output["result"]=normalized
             output.update(index=index,frames=frames,at=timestamp(),version=VERSION)
             with self.lock:
                 for frame,raw in zip(frames,images):

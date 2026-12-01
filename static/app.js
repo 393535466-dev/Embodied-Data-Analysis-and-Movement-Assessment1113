@@ -1,13 +1,26 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const state = {job:null, runs:[], scene:null, pair:{}, time:0, duration:0, playing:false, speed:1, loading:0, cache:new Map(), requestId:null, dirty:false};
+const state = {view:'captures',meta:null,loadingJob:false,job:null, runs:[], scene:null, pair:{}, time:0, duration:0, playing:false, speed:1, loading:0, cache:new Map(), requestId:null, dirty:false};
 const policyNames = {fixed:'固定闭合',feedback:'接触反馈'};
 const statusNames = {queued:'准备运行',running:'正在运行',cancelling:'正在停止',cancelled:'已停止',interrupted:'可继续',error:'执行中断',complete:'已完成'};
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (v,d=2) => Number(v).toFixed(d);
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3500);}
 async function api(path,body){const response=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.error||'请求失败');return result;}
-function showView(name){document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==`view-${name}`);document.querySelectorAll('[data-view]').forEach(el=>{const active=el.dataset.view===name;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});if(name==='history')refreshHistory();if(name==='badcases')window.refreshBadcases?.();if(name==='captures')window.refreshCaptures?.();else $('capture-video')?.pause();if(name==='work')requestAnimationFrame(drawAll);}
+function showView(name){
+ if(!['captures','badcases','work','history','guide'].includes(name))name='captures';
+ state.view=name;history.replaceState(null,'',`#${name}`);
+ document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==`view-${name}`);
+ document.querySelectorAll('[data-view]').forEach(el=>{const active=el.dataset.view===name;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+ if(state.meta)$('engine-version').textContent=name==='work'||name==='history'?`MuJoCo ${state.meta.mujoco} · 仿真示例`:state.meta.vision.ready?`${state.meta.vision.model} · 已配置`:'视觉模型待配置';
+ if(name==='history')refreshHistory();if(name==='badcases')window.refreshBadcases?.();
+ if(name==='captures')window.refreshCaptures?.();else $('capture-video')?.pause();
+ if(name==='work'){
+  requestAnimationFrame(drawAll);
+  if(!state.job&&state.runs.length&&!state.loadingJob){state.loadingJob=true;loadJob(state.runs[0].id,false).catch(e=>toast(e.message)).finally(()=>state.loadingJob=false);}
+ }
+}
+window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 $('scope-link').addEventListener('click',e=>{e.preventDefault();showView('guide');});
 function setPlay(value){state.playing=value;$('play').textContent=value?'Ⅱ':'▶';$('play').setAttribute('aria-label',value?'暂停回放':'播放回放');}
@@ -37,7 +50,7 @@ async function loadScene(sid,keepTime=false){if(!state.job)return;const ticket=+
  for(const policy of ['fixed','feedback']){const t=pair[policy];$(`${policy}-result`).textContent=t?`${t.label} · ${fmt(t.duration)} s`:'等待运行';$(`${policy}-result`).className=`result-label ${t?(t.success?'good':'bad'):''}`;}
  renderTable();renderEvents();updateReplay();window.renderSimulationReview?.();}catch(e){toast(e.message);}
 }
-async function loadJob(id){setPlay(false);state.cache.clear();state.scene=null;state.pair={};state.dirty=false;state.job=await api(`/api/runs/${id}`);renderJob(true);showView('work');window.refreshSimulationQuality?.();}
+async function loadJob(id,activate=true){setPlay(false);state.cache.clear();state.scene=null;state.pair={};state.dirty=false;state.job=await api(`/api/runs/${id}`);renderJob(true);if(activate)showView('work');window.refreshSimulationQuality?.();}
 function renderJob(initial=false){renderMetrics();renderTable();const opts=state.job.scenes.map(s=>`<option value="${s.id}">${s.id} · ${s.offset_label}</option>`).join('');if($('scene-select').dataset.run!==state.job.id){$('scene-select').innerHTML=opts;$('scene-select').dataset.run=state.job.id;}if(initial||!state.scene){const diff=state.job.scenes.find(s=>{const a=findTrial(s.id,'fixed'),b=findTrial(s.id,'feedback');return a&&b&&a.success!==b.success;});loadScene(diff?.id||state.job.scenes[0].id);}else{$('scene-select').value=state.scene;}}
 async function refreshHistory(){try{state.runs=await api('/api/runs');$('history-list').innerHTML=state.runs.length?state.runs.map(r=>`<article class="history-item"><div><h3>${r.config.mode==='quick'?'快速':'完整'}评测 <span class="pill">${statusNames[r.status]}</span></h3><p>${new Date(r.created).toLocaleString('zh-CN')} · 种子 ${r.config.seed} · ${r.count} / ${r.total} 试次 · ${r.id.slice(0,6)}</p></div><button class="button secondary" data-open="${r.id}">打开实验 ↗</button></article>`).join(''):'<div class="panel empty-cell">还没有保存的实验。</div>';document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>loadJob(b.dataset.open).catch(e=>toast(e.message))));return state.runs;}catch(e){toast(e.message);return [];}}
 $('new-run').addEventListener('click',()=>{state.requestId=crypto.randomUUID();$('form-error').textContent='';$('config-dialog').showModal();});$('close-dialog').addEventListener('click',()=>$('config-dialog').close());$('reset-config').addEventListener('click',()=>$('config-form').reset());
@@ -80,4 +93,5 @@ function drawAll(){drawSimulation('fixed');drawSimulation('feedback');drawChart(
 function updateReplay(){if(document.activeElement!==$('seek-time'))$('seek-time').value=fmt(state.time,3);$('timeline').value=state.time;$('time-display').textContent=`${fmt(state.time)} / ${fmt(state.duration)} s`;drawAll();const events=[...document.querySelectorAll('[data-time]')];let last=-1;events.forEach((e,i)=>{if(Number(e.dataset.time)<=state.time+.025)last=i;});events.forEach((e,i)=>e.classList.toggle('selected',i===last));}
 let lastTime=0;function animate(t){if(state.playing){state.time=Math.min(state.duration,state.time+Math.min((t-lastTime)/1000,.1)*state.speed);if(state.time>=state.duration)setPlay(false);updateReplay();}lastTime=t;requestAnimationFrame(animate);}requestAnimationFrame(animate);window.addEventListener('resize',drawAll);
 async function poll(){try{if(state.job&&['running','cancelling','queued'].includes(state.job.status)){const id=state.job.id,previous=state.job.trials.length;const job=await api(`/api/runs/${id}`);if(state.job.id===id){state.job=job;renderJob();if(job.trials.length!==previous){await loadScene(state.scene,true);window.refreshSimulationQuality?.();}}}$('connection-error').hidden=true;}catch{$('connection-error').hidden=false;}finally{setTimeout(poll,1000);}}
-async function init(){drawAll();try{const meta=await api('/api/meta');$('engine-version').textContent=`MuJoCo ${meta.mujoco} · CPU 仿真`;const runs=await refreshHistory();if(runs.length)await loadJob(runs[0].id);}catch(e){$('connection-error').hidden=false;toast(e.message);}poll();}init();
+async function init(){showView(location.hash.slice(1)||'captures');try{state.meta=await api('/api/meta');await refreshHistory();showView(state.view);}catch(e){$('connection-error').hidden=false;toast(e.message);}poll();}
+window.addEventListener('DOMContentLoaded',init,{once:true});

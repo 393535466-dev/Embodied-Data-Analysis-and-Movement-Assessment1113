@@ -136,6 +136,7 @@ window.refreshCaptures = async function() {
   try {
     const [records,config]=await Promise.all([api('/api/captures'),api('/api/vision/config')]);
     reviewState.captures=records;reviewState.config=config;renderCaptureSelector();
+    window.refreshExamples?.();
     $('capture-empty').hidden=!!records.length;$('capture-workspace').hidden=!records.length;
     if(records.length&&!reviewState.capture)await loadCapture(records[0].id);
     else {renderVisionConfig();window.renderEpisodeWorkspace?.();}

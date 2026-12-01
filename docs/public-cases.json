@@ -1,0 +1,50 @@
+[
+  {
+    "slug": "battery",
+    "title": "小电池拾取",
+    "url": "https://openvla.github.io/static/videos/qualitative_results/good_orient/openvla--lift_AAA_battery.mp4",
+    "source_speed": 1.5,
+    "source_section": "Sample OpenVLA Rollout Videos / Lift AAA Battery",
+    "source_page": "https://openvla.github.io/",
+    "bytes": 124559,
+    "sha256": "23382259f4ccd929b16d8ee1448fdfbf62b632c440fc4c1ea42f8a0f1e8ebbba",
+    "duration": 2.0,
+    "object_class": "微小刚性物体",
+    "focus": "小物体定位、夹爪遮挡与是否真正抬起",
+    "goal": "拾起浅蓝色槽底唯一的黑金色小圆柱物体。",
+    "success_criteria": "目标物体被夹爪带离槽底，在片段结束时仍随夹爪保持离底状态。",
+    "source_note": "OpenVLA 官方公开演示；页面注明 1.5 倍加速。时间以发布视频为准；视频首帧代替前置照片，无同步 action/state。"
+  },
+  {
+    "slug": "eggplant",
+    "title": "茄子形物体抓取重试",
+    "url": "https://openvla.github.io/static/videos/qualitative_results/reattempt/openvla--put_eggplant_into_pot--clutter--reattempt.mp4",
+    "source_speed": 1.5,
+    "source_section": "Sample OpenVLA Rollout Videos / Reattempt / Put Eggplant into Pot",
+    "source_page": "https://openvla.github.io/",
+    "bytes": 475220,
+    "sha256": "08c22270b600879bad06d4b5d3d12d62f08d25a5cd643cf90d50f12ea7281741",
+    "duration": 6.0,
+    "object_class": "弧形食物模型",
+    "focus": "抓取重试、过程异常与最终结果分开判断",
+    "goal": "把浅蓝色槽内的紫色茄子形物体放入左侧黄色沥水篮中的灰色锅内。",
+    "success_criteria": "紫色物体进入灰色锅内，夹爪松开并离开；中途失败或重试应单独记录。",
+    "source_note": "OpenVLA 官方公开演示；页面注明 1.5 倍加速。时间以发布视频为准；视频首帧代替前置照片，无同步 action/state。"
+  },
+  {
+    "slug": "towel",
+    "title": "布料覆盖碗口",
+    "url": "https://openvla.github.io/static/videos/comparisons_with_baselines/franka_tabletop/dp--cover_white_bowl_with_towel.mp4",
+    "source_speed": 5,
+    "source_section": "Comparisons / Franka Tabletop / Diffusion Policy / Cover White Bowl with Towel",
+    "source_page": "https://openvla.github.io/",
+    "bytes": 357353,
+    "sha256": "102bc0985deac02111316d272adc4da53bd069a73f2e4260fbb2c14310ae683e",
+    "duration": 6.12,
+    "object_class": "柔性布料",
+    "focus": "目标容器是否选对，布料是否覆盖目标",
+    "goal": "使用蓝色布料覆盖画面右侧的白色碗口。",
+    "success_criteria": "蓝色布料落在右侧白色碗上并遮盖碗口，夹爪释放；覆盖金属锅或粉色碗不算完成。",
+    "source_note": "OpenVLA 官方公开演示；页面注明 5 倍加速。时间以发布视频为准；视频首帧代替前置照片，无同步 action/state。"
+  }
+]

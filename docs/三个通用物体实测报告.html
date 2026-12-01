@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三个通用物体实测｜TouchBench Lite 1.3</title><link rel="stylesheet" href="model-guide.css"></head><body><main>
+<header><div class="eyebrow">TOUCHBENCH LITE / 1.3 · YangX</div><h1>抓得起、会重试、放得对</h1><p class="lead">用三个真实机器人公开视频，检验通用物体识别、动作复核和问题自动入库。</p><p class="meta">实测日期：2026 年 12 月 1 日 · 模型：Qwen4-Max（qwen4-max）· 真实 API 调用</p><nav><a href="http://127.0.0.1:8873/#captures">打开本机产品</a><a href="#results">看三个结果</a><a href="#issues">看发现的问题</a><a href="#talk">记住讲解词</a></nav></header>
+
+<section><h2>先说结论</h2><div class="callout"><p>首页已改为<strong>通用物体复核</strong>。小电池、茄子形物体和布料三个案例均完成前置分析、全片抽帧复核与总评；最终任务判断与事先核对原片得到的结论一致，共自动生成 3 条问题记录。</p><p>这次也发现了<strong>一处非目标物体识别偏差</strong>与<strong>一次证据时间引用错误</strong>。因此，当前适合辅助复核和积累问题样本，不能把模型输出直接当成训练标签或实机控制依据。</p></div><p class="note">本次复核的是已发布的真实机器人片段，不是本项目新执行的机器人试验。只有三个短案例，不给出准确率或行业能力排名。</p></section>
+
+<section id="results"><h2>三个案例，只记三个问题</h2><div class="table-wrap"><table><thead><tr><th>案例 / 要检验什么</th><th>视频可见事实</th><th>实际模型结果</th><th>问题记录</th></tr></thead><tbody>
+<tr><td><strong>小电池：抓得起吗？</strong><br>微小刚性物体<br>2.00 秒 / 5 帧</td><td>夹爪下降、闭合，末帧黑金圆柱随夹爪离开槽底。</td><td>任务达成。前置分析定位到唯一黑金圆柱，并与黑色排水孔区分。</td><td><strong>0 条</strong><br>没有为了凑问题而生成 Badcase；长期保持和夹持力未验证。</td></tr>
+<tr><td><strong>茄子形物体：重试看得见吗？</strong><br>弧形食物模型<br>6.00 秒 / 13 帧</td><td>首次夹取后空载抬起，物体仍在槽底；重试后将紫色物体放进灰锅并松开。</td><td>最终任务达成，保留首次空抓。模型标记问题区间为发布视频 <strong>1.50–2.50 秒</strong>。</td><td><strong>1 条</strong><br>抓取 · 未抓住。任务最终成功没有抹去过程异常。</td></tr>
+<tr><td><strong>布料：放对地方了吗？</strong><br>柔性织物<br>6.12 秒 / 14 帧</td><td>蓝布被夹起后盖到左侧金属锅上，右侧指定白碗始终未覆盖。</td><td>任务未达成。放置目标错误：<strong>3.00–6.11 秒</strong>；末段验收未完成：<strong>5.50–6.11 秒</strong>。</td><td><strong>2 条</strong><br>两条是同一失败任务的阶段记录，不是两个独立失败任务。</td></tr>
+</tbody></table></div><p>三条问题均经过原片画面核对并写入处理依据，状态为“已确认”；没有执行控制调整或重新采集，因此没有标成“已解决”。每条都可点击回到视频对应时刻。</p></section>
+
+<section><h2>物体与纹理分析实际能提供什么</h2><div class="steps"><article class="card"><span class="num">小电池</span><h3>外观与定位</h3><p>黑色圆柱主体、浅色字样、金铜色端部及局部反光。模型认为外观类似电池，但保留材质与结构的不确定性。</p></article><article class="card"><span class="num">茄子形物体</span><h3>形状与可见表面</h3><p>紫色弧形主体、灰绿色蒂部、光滑表面与浅色小点。塑料玩具只是材质推测，未实测硬度与重量。</p></article><article class="card"><span class="num">蓝色布料</span><h3>褶皱与覆盖状态</h3><p>蓝灰色布面、多层折叠、折痕及搬运中的变形。棉或牛仔类材质属于假设，不能由画面测得摩擦和柔软度。</p></article></div><p>任务文字明确给出目标外观、位置和成功标准。这里检验的是<strong>有任务条件的复核</strong>，没有证明模型能在无提示条件下准确识别任意物体。</p></section>
+
+<section id="issues"><h2>测试发现的问题与本次修正</h2><ol>
+<li><strong>入口仍指向杯子示例。</strong>已把默认首页和导航改为通用物体复核，增加三个案例入口；杯子对照放在“仿真示例”，不再自动打开。</li>
+<li><strong>非目标物体存在识别偏差。</strong>茄子案例前置分析把胡萝卜状物的绿色端部另说成“绿色草莓形物体”。画面核对不支持将其作为独立草莓标签。保留原模型结果与核对说明，未把错误结果改写成正确答案。</li>
+<li><strong>一次证据时间不匹配。</strong>茄子视频第一次分段响应被现有校验拒绝，没有写入正式观察或 Badcase。补充明确的时间引用约束后重试成功，校验标准没有放宽。初次被拒原响应未保存，本轮已增加后续拒绝响应、实际抽帧和原因的独立存档，随复核包导出。</li>
+<li><strong>完成状态要和真实记录同步。</strong>案例卡片改为读取已保存的完成结果。核对说明绑定具体复核编号；重新分析后，不把旧核对结论套在新结果上。</li>
+</ol><p>后续应优先补充遮挡、相似物体和短暂滑落案例，并针对异常附近加密采样，再比较另一家模型。不能只凭本轮三个案例宣布“通用识别已验收”。</p></section>
+
+<section><h2>调用、证据与边界</h2><p>本轮共 <strong>10 次实际模型请求</strong>：9 次响应完成保存，1 次分段响应未通过引用校验。每例包含一次照片分析、一次视频窗口分析和一次总评；茄子例另有一次失败尝试。未使用模拟模型结果。</p><div class="table-wrap"><table><thead><tr><th>案例</th><th>前置 / 分段 / 总评耗时</th><th>已保存响应 Token 合计</th></tr></thead><tbody>
+<tr><td>小电池</td><td>17.535 / 38.915 / 14.169 秒</td><td>12,098</td></tr>
+<tr><td>茄子形物体</td><td>28.006 / 38.329 / 16.103 秒</td><td>18,012</td></tr>
+<tr><td>布料</td><td>43.324 / 37.929 / 18.355 秒</td><td>18,919</td></tr>
+</tbody></table></div><p class="note">以上是服务调用耗时，不包含操作等待、下载和初次被拒请求；Token 来自服务商返回，首次被拒调用用量未保留，实际费用需查看服务商账单。</p>
+<ul><li>素材来自 <a href="https://openvla.github.io/">OpenVLA 官方项目页</a>。电池与茄子是该页 OpenVLA 机器人演示，发布为 1.5 倍速；布料是该页 Franka Tabletop 的 Diffusion Policy 对比片段，发布为 5 倍速。</li><li>以视频首帧代替采集前照片，按发布视频秒数分析全片。按 2 fps 抽样，异常时间为抽样级定位，不代表精确接触时刻或原始机器人速度。</li><li>没有同步 action/state、力、触觉或标定数据。任务失败不等于数据损坏；任务成功也不意味着视觉片段能直接用于动作训练。</li><li>完整模型文本、帧引用、校验值、任务及核对说明见 <a href="validation-public-cases.json">实测记录 JSON</a>。本机“导出复核包”还包含实际素材与发送画面。仓库不打包转载原始视频。</li></ul></section>
+
+<section><h2>你怎么测试自己的物体</h2><p><strong>照片 → 视频 → 问题。</strong>在首页导入自己的物体照片，写清任务和成功标准，分析目标与环境；再导入对应完整视频，关联前置分析并复核；最后到 Badcase 集回看、确认和导出。物体种类无需预先固定，目标有歧义时先澄清。</p><p>已有三个案例点击“查看视频复核”即可看保存结果，不重复调用 API。重新点击分析按钮才会产生新请求。首次克隆项目可按 README 运行 <code>import_public_cases.py</code> 导入同一批来源素材，再配置自己的模型重跑。</p></section>
+
+<section id="talk"><h2>对外讲解，记住这一段</h2><blockquote>这个工具记三步：看场景、查过程、记问题。我用三种物体做了实际复核：小电池测试能否判断抓起，茄子形物体测试能否保留中途空抓，布料测试能否发现放错容器。三例都完成了千问真实调用，问题会自动保存到具体时间。我也保留了识别偏差和一次被拦截的引用错误，所以它现在是辅助复核工具，物体标签、故障根因和调整效果仍要结合证据确认。</blockquote></section>
+<footer>项目维护：YangX · OpenVLA 演示视频与机器人策略属于原项目及原作者。MuJoCo 与 LingBot-Touch 的原作者、许可和实际接入范围保持原有说明。<br><a href="https://github.com/393535466-dev/Embodied-Data-Analysis-and-Movement-Assessment1113">项目代码与操作说明</a></footer>
+</main></body></html>

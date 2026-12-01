@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-01",
+  "automated_tests": {
+    "passed": 25,
+    "command": ".venv/bin/python -m unittest discover -s tests -v"
+  },
+  "javascript_syntax": "passed",
+  "import_script": "downloaded 3 sources with SHA-256 checks and FFmpeg first-frame decode; repeated import preserved existing records; no API calls",
+  "live_tests": "validation-public-cases.json",
+  "exports": [
+    {
+      "case": "battery",
+      "files_verified": 10,
+      "badcases": 0
+    },
+    {
+      "case": "eggplant",
+      "files_verified": 18,
+      "badcases": 1
+    },
+    {
+      "case": "towel",
+      "files_verified": 19,
+      "badcases": 2
+    }
+  ],
+  "existing_data_files_unchanged": 138,
+  "browser": [
+    "Default root opens captures even with 4 existing simulation runs",
+    "All 3 saved episode reports load in production",
+    "Badcase seek reaches eggplant 1.500s and towel 3.000s",
+    "3 confirmed review records persisted across isolated and production service restarts",
+    "Simulation example still loads existing run",
+    "No console errors/warnings in production",
+    "Desktop three-column layout and narrow-screen no horizontal overflow"
+  ],
+  "privacy": "API key remains server-side in ignored .env; downloaded videos and personal captures remain in ignored data/review"
+}

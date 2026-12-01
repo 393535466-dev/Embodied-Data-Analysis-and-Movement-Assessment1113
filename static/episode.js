@@ -35,6 +35,7 @@ window.updateEpisodeButtons=function(){
   $('resume-episode').disabled=!ready||reviewState.analyzing;
   $('pause-episode').hidden=!episodeState.busy||!episodeState.job;
   for(const id of ['capture-select','import-capture','save-task','copy-preflight-task','preflight-select','task-goal','task-criteria','episode-history'])$(id).disabled=episodeState.busy;
+  document.querySelectorAll('[data-example-capture]').forEach(button=>button.disabled=episodeState.busy);
 };
 function setEpisodeBusy(value){episodeState.busy=value;reviewState.analyzing=value;renderVisionConfig();updateEpisodeButtons();}
 for(const id of ['task-goal','task-criteria'])$(id).addEventListener('input',()=>{episodeState.dirty=true;$('task-notice').textContent='任务已修改，请先保存。';});
@@ -91,6 +92,7 @@ function renderEpisodeReport(){
   const count=j.windows.reduce((n,w)=>n+w.frames.length,0);
   $('episode-progress').textContent=j.status==='complete'?`全程复核已完成 · ${j.windows.length} 段 / ${count} 帧 · ${j.badcases.length} 条问题自动入库`:`已保存 ${j.windows.length} / ${j.plan.length} 段。完成全部窗口和总评后才自动入库。`;
   const final=j.final?.result;
+  if(j.validation_failures?.length)$('episode-progress').textContent+=` · ${j.validation_failures.length} 次响应未通过证据校验，详情保留在导出包`;
   $('episode-report').innerHTML=`<div class="episode-result"><p class="helper">本次任务：${safe(j.task.goal)}<br>成功标准：${safe(j.task.success_criteria)}<br>${safe(j.coverage_note)}</p>${final?`<h3>${safe(outcomeLabels[final.outcome])}</h3><p>${safe(final.summary)}</p><p>${safe(final.reason)}</p><h3>建议如何调整与验证</h3>${listHTML(final.adjustment_plan)}<details><summary>证据与判断边界</summary>${listHTML(final.limitations)}</details>`:''}<div class="stage-timeline">${j.windows.map(w=>`<details ${j.windows.length===1?'open':''}><summary>${fmt(j.plan[w.index].start,1)}–${fmt(j.plan[w.index].end,1)} s · ${safe(w.result.summary.slice(0,90))}</summary>${w.result.stages.map(s=>`<p><button class="time-link" data-jump="${s.start}">${fmt(s.start,2)} s ↗</button><b>${safe(s.stage)}</b>：${safe(s.observation)}</p>`).join('')}${w.result.issues.map(i=>`<div class="episode-issue"><b>${safe(i.stage)} · ${safe(i.category)}</b><p>观察：${safe(i.observed_problem)}</p><p>原因假设：</p>${listHTML(i.cause_hypotheses)}<p>缺少证据：</p>${listHTML(i.missing_evidence)}<p>调整与验证：</p>${listHTML(i.adjustments)}<div class="evidence-thumbnails">${i.evidence.slice(0,4).map(ref=>`<img src="/api/episodes/${j.id}/frames/${ref}" alt="证据 ${ref}" loading="lazy">`).join('')}</div></div>`).join('')}</details>`).join('')}</div></div>`;
   bindIssueTimes($('episode-report'),seekCapture);
 }
@@ -136,6 +138,7 @@ async function runEpisode(job){
       toast(`复核完成，${job.badcases.length} 条问题已自动进入 Badcase 集。`);
     }else{$('episode-progress').textContent=`已暂停，保留 ${job.windows.length}/${job.plan.length} 段，可继续。尚未完成全程，不生成完整报告。`;}
     await refreshEpisodeJobs(job.id);
+    window.refreshExamples?.();
   }catch(e){$('episode-progress').textContent=`复核未完成：${e.message} 已完成窗口保留，可点击“继续复核”。`;toast(e.message);}
   finally{video.pause();video.removeAttribute('src');video.load();setEpisodeBusy(false);}
 }
@@ -172,3 +175,24 @@ function renderBadcases(){
 }
 $('badcase-filter').addEventListener('change',renderBadcases);
 $('export-badcases').addEventListener('click',()=>buttonTask('export-badcases',()=>downloadPackage('/api/badcases/export','touchbench-badcases.json')));
+
+window.refreshExamples=async function(){
+  try{
+    const cases=await api('/api/examples');
+    $('example-cases').innerHTML=cases.map(c=>`<article class="example-card"><div class="example-preview">${c.available?`<img src="/api/captures/${c.preflight_capture_id}/media" alt="${safe(c.title)}的前置首帧" loading="lazy">`:''}</div><div class="example-body"><span class="helper">${safe(c.object_class)} · ${fmt(c.duration,2)} 秒</span><h3>${safe(c.title)}</h3><p>${safe(c.focus)}</p><p class="helper">${c.outcome?`${safe(outcomeLabels[c.outcome])} · ${c.badcase_count} 条问题`:c.available?'素材已导入，等待分析':'本机尚未导入'}${c.manual_result?`<br>核验：${safe(c.manual_result)}`:''}</p><div class="actions">${c.available?`<button class="button secondary" data-example-capture="${c.capture_id}" data-example-preflight="${c.preflight_capture_id}" data-example-episode="${c.episode_id||''}">查看视频复核</button><button class="link-button" data-example-capture="${c.preflight_capture_id}">看前置分析</button>`:''}</div><a class="example-source" href="${safe(c.source_page)}" target="_blank" rel="noreferrer">OpenVLA 原始来源 · ${c.source_speed} 倍演示</a></div></article>`).join('');
+    $('example-cases').querySelectorAll('[data-example-capture]').forEach(button=>button.addEventListener('click',async()=>{
+      if(episodeState.busy||reviewState.analyzing){toast('请等当前分析完成或暂停后再切换案例。');return;}
+      try{
+        await loadCapture(button.dataset.exampleCapture);
+        if(button.dataset.exampleEpisode)await refreshEpisodeJobs(button.dataset.exampleEpisode);
+        if(button.dataset.examplePreflight){
+          const option=episodeState.photoOptions.find(p=>p.captureId===button.dataset.examplePreflight);
+          if(option)$('preflight-select').value=`${option.captureId}/${option.analysis.id}`;
+        }
+        captureNotice('公开案例：首帧用于前置分析；按发布视频的时间复核。查看已有结果不会再次调用模型。');
+        $('capture-workspace').scrollIntoView({block:'start'});
+      }catch(e){toast(e.message);}
+    }));
+    updateEpisodeButtons();
+  }catch(e){$('example-cases').textContent=`案例读取失败：${e.message}`;}
+};

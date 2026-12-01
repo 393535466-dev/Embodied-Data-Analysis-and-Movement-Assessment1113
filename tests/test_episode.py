@@ -94,6 +94,29 @@ class EpisodeWorkflowTests(unittest.TestCase):
 
     @patch('episode.public_config',return_value={'ready':True})
     @patch('episode.request_json',side_effect=mock_model)
+    def test_examples_use_persisted_results_and_require_both_local_assets(self,model,config):
+        self.assertTrue(all(not c['available'] for c in json.load(self.request('/api/examples'))))
+        photo,video,job=self.setup_episode(duration=3)
+        mapping={'battery':{'capture_id':video['id'],'preflight_capture_id':photo['id'],
+                            'outcome':'success','badcase_count':999,'manual_result':'old review',
+                            'reviewed_episode_id':'000000000000','secret':'not public'}}
+        index=self.store.inspection.root/'examples.json'
+        index.write_text(json.dumps(mapping))
+        pending=json.load(self.request('/api/examples'))[0]
+        self.assertTrue(pending['available']);self.assertNotIn('outcome',pending)
+        self.assertNotIn('secret',pending);self.assertNotIn('manual_result',pending)
+        self.request(f'/api/episodes/{job["id"]}/window',self.frames(job,0))
+        self.request(f'/api/episodes/{job["id"]}/finish',{})
+        done=json.load(self.request('/api/examples'))[0]
+        self.assertEqual(done['episode_id'],job['id']);self.assertEqual(done['outcome'],'uncertain')
+        self.assertEqual(done['badcase_count'],1);self.assertNotIn('manual_result',done)
+        mapping['battery']['reviewed_episode_id']=job['id'];index.write_text(json.dumps(mapping))
+        self.assertEqual(json.load(self.request('/api/examples'))[0]['manual_result'],'old review')
+        mapping['battery']['preflight_capture_id']='000000000000';index.write_text(json.dumps(mapping))
+        self.assertFalse(json.load(self.request('/api/examples'))[0]['available'])
+
+    @patch('episode.public_config',return_value={'ready':True})
+    @patch('episode.request_json',side_effect=mock_model)
     def test_complete_workflow_inserts_badcases_once_and_exports_evidence(self, model, config):
         photo,video,job=self.setup_episode();eid=job['id'];path=f'/api/episodes/{eid}'
         with self.assertRaises(HTTPError) as exc:self.request(path+'/finish',{})
@@ -139,6 +162,12 @@ class EpisodeWorkflowTests(unittest.TestCase):
             with self.assertRaises(HTTPError):self.request(path+'/window',self.frames(job,0))
         self.assertEqual(json.load(self.request(path))['windows'],[])
         self.assertEqual(json.load(self.request('/api/badcases')),[])
+        rejected=json.load(self.request(path))['validation_failures']
+        self.assertEqual(len(rejected),1)
+        folder=self.store.episodes.path(job['id']).parent
+        evidence=json.loads((folder/rejected[0]['file']).read_text())
+        self.assertEqual(evidence['result']['issues'][0]['evidence'],['w99f0'])
+        self.assertTrue((folder/rejected[0]['file']).parent.joinpath('frames/w0f0.png').exists())
 
     @patch('episode.public_config',return_value={'ready':True,'model':'model-a','host':'example.test'})
     @patch('episode.request_json',side_effect=mock_model)
